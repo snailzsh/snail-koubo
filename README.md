@@ -47,9 +47,9 @@
 
 | 开场标题 | 双语字幕 | 前景遮挡 |
 | :---: | :---: | :---: |
-| ![开场标题，剪口播该留什么](docs/assets/opening.png) | ![中英文字幕，重复的词只留一次](docs/assets/subtitles.png) | ![大字停顿出现在蜗牛背后](docs/assets/behind-word.png) |
+| ![悟空上方出现两行标题「剪口播，该留什么」](docs/assets/opening.png) | ![划掉重复的「去」，下方显示中英文字幕](docs/assets/subtitles.png) | ![悟空的金色发梢遮住「停顿」两字的下沿](docs/assets/behind-word.png) |
 
-*三张图由内置 Remotion 模板实际渲染，使用原创蜗牛插画和预制遮罩，展示文字与前景的层次。真人发丝和手势边缘需要用实拍素材检查。*
+*三张样帧用内置 Remotion 组件渲染。右图把「停顿」放在悟空的金色发梢后面。这里用透明贴纸演示遮挡，真人发丝和手势的抠像效果需要用实拍素材检查。*
 
 原声预览听完后，按需要选一句发给 Codex。
 
