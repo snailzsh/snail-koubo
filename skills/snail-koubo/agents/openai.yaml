@@ -1,0 +1,4 @@
+interface:
+  display_name: "蜗牛口播"
+  short_description: "增强版审核口误，喂鱼统一剪气口和做人后大字，可在同一剪辑上换风格"
+  default_prompt: "用 $snail-koubo 处理这条口播，先让我审核口误和原声剪点，再做人后大字。"

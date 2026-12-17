@@ -1,0 +1,27 @@
+{
+  "name": "snail-koubo-behind-word",
+  "version": "1.0.0",
+  "description": "竖屏真人口播与人后大字",
+  "repository": {},
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@remotion/cli": "4.0.529",
+    "@remotion/media": "4.0.529",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "remotion": "4.0.529"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "@types/web": "0.0.166",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "check": "tsc --noEmit"
+  },
+  "sideEffects": [
+    "*.css"
+  ]
+}
