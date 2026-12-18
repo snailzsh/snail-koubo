@@ -2,20 +2,21 @@
 
 # 从安装到第一版原声
 
-已经装过的项目直接跳到 [剪第一条](#剪第一条)。想先看电脑能否跑通剪辑，用 [离线试剪](try.md) 即可，不用申请密钥。
+已经装过 1.0 的项目可以继续用原来的剪辑流程。要用 2.0 的可调包装，请先检查两个目录和绘图库。想先看电脑能否跑通剪辑，用 [离线试剪](try.md) 即可，不用申请密钥。
 
 ## 安装到当前项目
 
 用 Codex 打开存放视频的项目文件夹，发送下面这段话。私有仓库需要当前账号有读取权限。
 
 ```text
-请把 https://github.com/snailzsh/snail-koubo 中的 skills/snail-koubo
-安装到当前项目的 .agents/skills/snail-koubo，保留完整目录。
+从 https://github.com/snailzsh/snail-koubo 安装 skills/snail-koubo 和
+skills/snail-koubo-2 到当前项目的 .agents/skills/，保留两个完整目录。
 如果已有同名版本，先检查差异，保留我加过的风格。
-安装后运行 doctor 和 styles，告诉我缺什么。先不上传音频，不运行转录。
+运行 1.0 的 doctor 和 styles。在 2.0 目录按锁文件安装绘图库并检查能否加载。
+告诉我还缺什么。先不上传音频，不运行转录。
 ```
 
-也可在 GitHub 点 **Code → Download ZIP**，解压后把 `skills/snail-koubo` 整个目录复制到视频项目的 `.agents/skills/` 下。在访达按 `⌘⇧.` 可显示隐藏文件夹。只想看模板时，保留解压后的原仓库即可。
+也可在 GitHub 点 **Code → Download ZIP**，解压后把 `skills/snail-koubo` 和 `skills/snail-koubo-2` 两个目录复制到视频项目的 `.agents/skills/` 下。在访达按 `⌘⇧.` 可显示隐藏文件夹。只想看模板时，保留解压后的原仓库即可。
 
 正确的目录层级如下。不要把最外层仓库文件夹当成 Skill 安装。
 
@@ -23,17 +24,21 @@
 视频项目/
 └── .agents/
     └── skills/
-        └── snail-koubo/
+        ├── snail-koubo/
+        │   ├── SKILL.md
+        │   ├── agents/
+        │   ├── engine/
+        │   ├── scripts/
+        │   └── styles/
+        └── snail-koubo-2/
             ├── SKILL.md
-            ├── agents/
-            ├── engine/
-            ├── scripts/
-            └── styles/
-                └── behind-word/
-                    └── STYLE.md
+            ├── package.json
+            ├── package-lock.json
+            ├── references/
+            └── scripts/
 ```
 
-在该项目新开 Codex 对话，输入 `$snail-koubo`。如果没有出现，检查是否多套了一层文件夹。也可以在**视频项目根目录**运行下面的命令检查本地文件。
+在该项目新开 Codex 对话，输入 `$snail-koubo-2`。如果没有出现，检查是否多套了一层文件夹。也可以在**视频项目根目录**运行下面的命令检查本地文件。
 
 ```bash
 python3 -B .agents/skills/snail-koubo/scripts/koubo.py doctor
@@ -42,13 +47,26 @@ python3 -B .agents/skills/snail-koubo/scripts/koubo.py styles
 
 看到「本地入口齐全」和 `behind-word` 就能继续。`doctor` 只检查基础入口与部分依赖，不验证账号额度或真人抠像。
 
+## 安装 2.0 的绘图库
+
+需要 Node.js 18+、npm 和能访问 npm 软件源的网络。在项目根目录执行下方命令。在新安装的 2.0 目录中使用 `npm ci`，已有自定义依赖时先保留原目录，避免重装覆盖。
+
+```bash
+cd .agents/skills/snail-koubo-2
+npm ci --ignore-scripts --no-audit --no-fund
+node -e "require('@napi-rs/canvas'); console.log('绘图库已就绪')"
+```
+
+如果用 ZIP 安装后启动脚本没有执行权限，在此目录运行 `chmod +x scripts/koubo2`。默认主题使用系统字体 Hiragino Sans GB 或 Songti SC，缺少时可在分镜中指定可用的中文字体文件。原版 1.0 审核与精剪不依赖这个绘图库。
+
 ## 运行环境
 
 | 准备做什么 | 需要什么 |
 | --- | --- |
 | 本地审核与精剪 | macOS、Python 3.10+、NumPy、Node.js 18+、FFmpeg、FFprobe、Bash、zsh |
 | 首次转录 | curl、火山引擎录音文件识别权限和 API Key |
-| 人后大字与导出 | Swift、macOS Vision、本地 Chrome、npm、工程中的 Remotion 依赖 |
+| 2.0 可调包装 | Node.js、@napi-rs/canvas、FFmpeg、FFprobe。生成真人遮罩另需 Swift、macOS Vision 和 VP9 支持 |
+| 1.0 原版人后大字与导出 | Swift、macOS Vision、本地 Chrome、npm、工程中的 Remotion 依赖 |
 | 可选的语音复查 | faster-whisper 及已缓存的本地模型 |
 
 FFmpeg 要支持 libx264、libmp3lame 和 libvpx-vp9。需要 HDR 转换时也会用到 Swift。原声精剪可以先做，包装依赖在创建工程后再准备。

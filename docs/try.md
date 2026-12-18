@@ -22,6 +22,16 @@ python3 -B tests/test_tail.py
 python3 -B tests/smoke.py --work local-tests
 ```
 
+## 单独验证 2.0 包装
+
+在完整仓库的 `skills/snail-koubo-2` 目录按[安装说明](start.md)准备绘图库。回到仓库根目录，运行以下测试。
+
+```bash
+node tests/test_packaging.cjs
+```
+
+测试使用合成的前景、视频和两种不同频率的测试音，验证人后字、文件夹动效、录屏放大，以及主声音轨保持不变。测试结果留在新建的 `local-tests/packaging-…` 目录。默认中文字体不可用时，可设置 `TEST_FONT` 指向本机字体文件。全程不需要真实口播或转录密钥。
+
 ## 先看这两个变化
 
 ```diff
