@@ -1,0 +1,55 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {execFileSync}=require('node:child_process');
+const {register,library,picks,apply,command}=require('../scripts/studio/broll.cjs');
+const {create,missing,validate}=require('../scripts/studio/board.cjs');
+const {hash}=require('../scripts/common.cjs');
+const {produce}=require('../scripts/studio/export.cjs');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'snail-broll-')),f=x=>path.join(root,x);
+const ff=(...a)=>execFileSync('ffmpeg',['-nostdin','-v','error','-n',...a],{encoding:'utf8'});
+const save=(name,o)=>{fs.writeFileSync(f(name),JSON.stringify(o));return f(name)};
+async function run(){
+  console.log(root);
+  ff('-f','lavfi','-i','color=blue:s=1080x1920:r=30','-f','lavfi','-i','sine=frequency=310','-t','2','-preset','ultrafast',f('clean.mp4'));
+  ff('-f','lavfi','-i','testsrc2=s=320x192:r=15','-f','lavfi','-i','sine=frequency=990','-t','2',f('office.mp4'));
+  ff('-f','lavfi','-i','color=red:s=120x200','-frames:v','1',f('map.png'));
+  const doc=save('master.json',{schema:1,video:f('clean.mp4'),frames:60,fps:30,videoSha256:hash(f('clean.mp4')),
+    subtitles:[[0,1,'新同事上班'],[1,2,'给我看看地图']],words:[['新同事',0],['地图',1]]});
+  const p=create({file:doc});p.plan.shots[0].purpose='同事上班的情景';p.plan.shots[1].want='图片';
+  const row={file:f('office.mp4'),kind:'实拍',name:'办公桌',credit:'合成验收',tags:['同事','上班'],role:'情景',checked:true,fit:'split',start:3,end:38};
+  const bad=[{file:'https://example.com/a.mp4'},{file:f('map.png')},{role:'不明'},{kind:'AI 视频',role:'实录'},{start:-1},{end:61},{end:3},{tags:[]},{credit:''},{checked:1},{fit:'stretch'},{x:1.4}];
+  for(const x of bad)assert.throws(()=>register(root,[{...row,...x}]));
+  assert.throws(()=>register(root,[row,row]));assert.deepEqual(library(root),[]);
+  register(root,[row,{...row,start:40,end:49},{...row,kind:'图片',file:f('map.png'),start:0,end:null,name:'城市地图',fit:'cover',tags:['地图'],role:'演示'}]);
+  const assets=library(root),opt=picks(p,assets),items=opt.map(r=>({sid:r.sid,id:r.pick}));
+  assert.equal(opt[0].choices.length,1);assert.equal(opt[1].pick,assets[2].id);
+  const q=apply(p,assets,items);validate(q);
+  assert(!p.plan.shots[0].source);assert.equal(q.plan.shots[0].sourceIn,3);
+  assert.deepEqual(q.cues,p.cues);assert.equal(q.video,p.video);assert(picks(q,assets).every(r=>r.keep));
+  assert.throws(()=>apply(p,assets,[items[0],items[0]]));
+  assert.throws(()=>apply(p,assets,[{...items[0],id:assets[1].id,manual:true}]),/过短/);
+  const double=create({script:'新同事上班\n新同事上班'});
+  double.plan.shots.forEach(s=>s.want='实拍');
+  assert.equal(picks(double,assets)[0].gap,'相关片段过短');
+  const repeated=structuredClone(p);Object.assign(repeated.plan.shots[1],{line:'同事上班',want:'实拍'});
+  assert.equal(picks(repeated,assets).filter(r=>r.pick).length,1);
+  assert.throws(()=>apply(repeated,assets,[items[0],{...items[1],id:items[0].id}]),/重复/);
+  const evidence=structuredClone(p);evidence.plan.shots[0].want='真实结果';
+  assert(!picks(evidence,assets)[0].pick);
+  assert.throws(()=>apply(evidence,assets,[{...items[0],manual:true}]),/实际结果/);
+  const file=save('input.json',p.plan);
+  command(root,'match',file,f('cut.json'));assert.throws(()=>command(root,'match',file,f('cut.json')),/EEXIST/);
+  const dest=f('export');fs.mkdirSync(dest);
+  const out=await produce(q,dest,{mode:'full'});
+  const audio=x=>ff('-i',x,'-map','0:a','-c:a','copy','-f','hash','-hash','sha256','-');
+  assert.equal(audio(f('clean.mp4')),audio(out.media));
+  const pixels=execFileSync('ffmpeg',['-v','error','-i',out.media,'-vf','scale=8:12','-pix_fmt','rgb24','-f','rawvideo','-']);
+  assert.equal(pixels.length,60*288);
+  // 上半屏来自测试条纹，下半屏从蓝色母片取样，避开底部字幕渐变。
+  assert(pixels[(10*96+16)*3+2]<100&&pixels[(10*96+59)*3+2]>225&&pixels[(50*96+50)*3]>200);
+  register(root,[{...row,checked:false}]);assert.equal(library(root).length,3);assert(!picks(p,library(root))[0].pick);
+  fs.appendFileSync(f('office.mp4'),'changed');
+  assert(missing(q).some(m=>/变化/.test(m.why)));assert.throws(()=>apply(p,assets,items),/变化/);
+  console.log('通过入库、非法输入、去重、证据约束、过短与变更检测、版本保护、静图与分屏实渲、原声一致性');
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

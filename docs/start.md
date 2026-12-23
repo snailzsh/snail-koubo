@@ -2,7 +2,7 @@
 
 # 从安装到第一版原声
 
-已经装过 1.0 的项目可以继续用原来的剪辑流程。要用 2.0 的可调包装，请先检查两个目录和绘图库。想先看电脑能否跑通剪辑，用 [离线试剪](try.md) 即可，不用申请密钥。
+已经装过 1.0 的项目可以继续用原来的剪辑流程。要用 2.6 的可调包装，请先检查两个目录和绘图库。想先看电脑能否跑通剪辑，用 [离线试剪](try.md) 即可，不用申请密钥。
 
 ## 安装到当前项目
 
@@ -12,7 +12,7 @@
 从 https://github.com/snailzsh/snail-koubo 安装 skills/snail-koubo 和
 skills/snail-koubo-2 到当前项目的 .agents/skills/，保留两个完整目录。
 如果已有同名版本，先检查差异，保留我加过的风格。
-运行 1.0 的 doctor 和 styles。在 2.0 目录按锁文件安装绘图库并检查能否加载。
+运行 1.0 的 doctor 和 styles。在 2.6 目录按锁文件安装绘图库并检查能否加载。
 告诉我还缺什么。先不上传音频，不运行转录。
 ```
 
@@ -35,7 +35,11 @@ skills/snail-koubo-2 到当前项目的 .agents/skills/，保留两个完整目�
             ├── package.json
             ├── package-lock.json
             ├── references/
-            └── scripts/
+            ├── scripts/
+            ├── studio/
+            ├── styles/
+            ├── tests/
+            └── 导演工作台.command
 ```
 
 在该项目新开 Codex 对话，输入 `$snail-koubo-2`。如果没有出现，检查是否多套了一层文件夹。也可以在**视频项目根目录**运行下面的命令检查本地文件。
@@ -47,9 +51,9 @@ python3 -B .agents/skills/snail-koubo/scripts/koubo.py styles
 
 看到「本地入口齐全」和 `behind-word` 就能继续。`doctor` 只检查基础入口与部分依赖，不验证账号额度或真人抠像。
 
-## 安装 2.0 的绘图库
+## 安装 2.6 的绘图库
 
-需要 Node.js 18+、npm 和能访问 npm 软件源的网络。在项目根目录执行下方命令。在新安装的 2.0 目录中使用 `npm ci`，已有自定义依赖时先保留原目录，避免重装覆盖。
+需要 Node.js 18+、npm 和能访问 npm 软件源的网络。在项目根目录执行下方命令。在新安装的 2.6 目录中使用 `npm ci`，已有自定义依赖时先保留原目录，避免重装覆盖。
 
 ```bash
 cd .agents/skills/snail-koubo-2
@@ -57,7 +61,20 @@ npm ci --ignore-scripts --no-audit --no-fund
 node -e "require('@napi-rs/canvas'); console.log('绘图库已就绪')"
 ```
 
-如果用 ZIP 安装后启动脚本没有执行权限，在此目录运行 `chmod +x scripts/koubo2`。默认主题使用系统字体 Hiragino Sans GB 或 Songti SC，缺少时可在分镜中指定可用的中文字体文件。原版 1.0 审核与精剪不依赖这个绘图库。
+如果用 ZIP 安装后启动脚本没有执行权限，在此目录运行 `chmod +x scripts/koubo2 导演工作台.command`。默认主题使用系统字体 Hiragino Sans GB 或 Songti SC，缺少时可在分镜中指定可用的中文字体文件。原版 1.0 审核与精剪不依赖这个绘图库。
+
+## 打开 2.6 导演工作台
+
+在安装绘图库的同一目录双击 `导演工作台.command`，或在终端执行下方命令。浏览器打开终端给出的地址，默认是 `http://127.0.0.1:17626`。工作目录只存本机项目，结束时在该终端按 Control + C。
+
+```bash
+scripts/koubo2 library
+scripts/koubo2 studio "$HOME/Movies/蜗牛导演工作台/项目"
+```
+
+点「新建工程」，粘贴按句分行的稿子看建议。需要画面预览时，载入 1.0 的 `handoff.json` 和对应定稿。在镜头面板打开「段落导演」。[更多操作](../skills/snail-koubo-2/references/studio.md)。
+
+剪映草稿是可选功能。使用前准备 Python 3.12 和 pyJianYingDraft 0.3.1。可以在 2.6 目录中用 `python3.12 -m pip install --target .deps/jy pyJianYingDraft==0.3.1` 单独安装。飞书文档读取另需本人配置的 lark-cli，也可直接粘贴意见表。窗口录制需浏览器支持屏幕共享和 MP4 录制。
 
 ## 运行环境
 
@@ -65,7 +82,7 @@ node -e "require('@napi-rs/canvas'); console.log('绘图库已就绪')"
 | --- | --- |
 | 本地审核与精剪 | macOS、Python 3.10+、NumPy、Node.js 18+、FFmpeg、FFprobe、Bash、zsh |
 | 首次转录 | curl、火山引擎录音文件识别权限和 API Key |
-| 2.0 可调包装 | Node.js、@napi-rs/canvas、FFmpeg、FFprobe。生成真人遮罩另需 Swift、macOS Vision 和 VP9 支持 |
+| 2.6 可调包装 | Node.js、@napi-rs/canvas、FFmpeg、FFprobe。生成真人遮罩另需 Swift、macOS Vision 和 VP9 支持 |
 | 1.0 原版人后大字与导出 | Swift、macOS Vision、本地 Chrome、npm、工程中的 Remotion 依赖 |
 | 可选的语音复查 | faster-whisper 及已缓存的本地模型 |
 
@@ -127,7 +144,7 @@ npm run check
 列出需要特别回听的时间点，等我确认再定稿。
 ```
 
-**4. 选择出口。** 要无包装口播时，确认预览后导出高清定稿。要加画面时，先选 [人后大字的关键帧](../skills/snail-koubo/styles/behind-word/STYLE.md)。剪点定了以后，保留整个工程就能 [继续换风格](styles.md)。
+**4. 选择出口。** 要无包装口播时，确认预览后导出高清定稿。要加画面时，按[段落导演](../skills/snail-koubo-2/references/staging.md)选择关键帧，也可以单用[原版人后大字](../skills/snail-koubo/styles/behind-word/STYLE.md)。剪点定了以后，保留整个工程就能 [继续换风格](styles.md)。
 
 ## 常见卡点
 

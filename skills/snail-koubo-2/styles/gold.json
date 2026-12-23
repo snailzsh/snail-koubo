@@ -1,0 +1,16 @@
+{
+  "name": "暗金",
+  "direction": "资料分类、步骤归档。用强调色标出本句正在说的项目。",
+  "theme": {
+    "font": "Hiragino Sans GB",
+    "heading": "#FFCE59",
+    "accent": "#F4BD36",
+    "text": "#FFFFFF",
+    "background": "#19191C",
+    "secondary": "#65AFE3",
+    "success": "#66BEB1",
+    "subtitle": "#FFFFFF",
+    "size": 224,
+    "subSize": 72
+  }
+}

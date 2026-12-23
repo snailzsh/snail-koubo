@@ -24,3 +24,5 @@ handoff.json
 *.pem
 skills/snail-koubo-2/references/local.md
 skills/snail-koubo-2/docs/
+skills/snail-koubo-2/.deps/
+*.bundle

@@ -1,0 +1,16 @@
+{
+  "name": "蓝白",
+  "direction": "实操教程，保留菜单全貌，点击前再推近目标。",
+  "theme": {
+    "font": "Hiragino Sans GB",
+    "heading": "#E8F6FF",
+    "accent": "#6FC7FF",
+    "text": "#FFFFFF",
+    "background": "#0B1B30",
+    "secondary": "#8CD5FF",
+    "success": "#68E1C7",
+    "subtitle": "#F5FAFF",
+    "size": 218,
+    "subSize": 72
+  }
+}

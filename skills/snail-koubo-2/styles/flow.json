@@ -1,0 +1,15 @@
+{
+  "name": "扁平流程图",
+  "direction": "琥珀色编号和箭头串联步骤。",
+  "theme": {
+    "accent": "#F4A91F",
+    "background": "#FFFAEC",
+    "heading": "#FFCF68",
+    "text": "#261F17"
+  },
+  "defaults": {
+    "diagram": {
+      "mode": "flow"
+    }
+  }
+}

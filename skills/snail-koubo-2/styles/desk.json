@@ -1,0 +1,14 @@
+{
+  "name": "深蓝手记",
+  "direction": "上方用暖纸和金色文件夹承接问答，薄荷绿只标记结果。保留真人和现场光。",
+  "theme": {
+    "heading": "#FFD16D",
+    "accent": "#FFD16D",
+    "text": "#FFFAF1",
+    "background": "#122332",
+    "secondary": "#80B6CE",
+    "success": "#75E5C5",
+    "subSize": 68,
+    "outline": "#0D1018"
+  }
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>蜗牛导演台</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header>
+<div class="brand"><svg width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"><path d="M4 30.5h20C35 30.5 34 21 34 16m-6-4 4 6 5-8"/><circle cx="28" cy="11" r="1"/><circle cx="37" cy="9" r="1"/><path d="M15 30a11 11 0 1 1 11-11c0 10-15 12-16 2-.6-7 10-9 10-2 0 2-1 3-3 3"/></svg>蜗牛导演台<small>2.2</small></div>
+<button id="projects" class="bare"></button>
+<div class="stretch"></div>
+<span id="saved"></span><button id="versions"></button><button id="save">保存版本</button><button id="export" class="primary"></button>
+</header>
+<main>
+<aside id="left">
+<div class="tabs" id="lefttabs"></div><section id="list"></section>
+</aside>
+<div id="middle">
+<div id="bar"><span id="status"></span><div class="stretch"></div><button class="bare" id="source"></button><button id="fit" class="icon" title="放大预览"></button></div>
+<div id="stage"><div id="zone" hidden></div><button class="tiny" id="zones" title="短视频遮挡参考，只在预览中显示">安全区</button><div id="halo"></div><div id="paper"></div><video id="player" playsinline preload="auto"></video><img id="still" hidden><div id="loading" hidden></div></div>
+<div id="controls">
+<span id="clock"></span>
+<div class="transport"><button class="icon" id="prev" title="上一帧 ←"></button><button class="icon" id="play" title="播放或暂停 · 空格"></button><button class="icon" id="next" title="下一帧 →"></button></div>
+<div class="actions"><button id="audio" class="icon" title="开关原声"></button><button id="mark" title="在当前帧批注 · M"></button></div>
+</div></div>
+<aside id="right"><div class="tabs" id="tabs"></div><section id="inspect"></section></aside>
+</main>
+<footer>
+<div class="line"><strong>剪辑时间线</strong><span id="meta"></span><div class="stretch"></div><button id="shot"></button><button id="opening"></button><button id="out" title="查看历史导出"></button></div>
+<div id="timeline"></div>
+</footer>
+<dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
+<script src="/review.js"></script><script src="/app.js"></script>
+</body></html>

@@ -1,4 +1,5 @@
 'use strict';
+const {readCapture} = require('../capture.cjs');
 
 // 剪后帧采用 [start, end)。焦点相对纠正旋转后的完整源画面，at 对准操作发生帧。
 function validate(shot) {
@@ -10,6 +11,7 @@ function validate(shot) {
   if (typeof title !== 'string' || /[\r\n]/.test(title)) throw Error('录屏标题需为单行文字');
   if (!['recorded', 'guide', 'off'].includes(cursor)) throw Error('录屏光标仅支持 recorded、guide 或 off');
   if (!Array.isArray(focus)) throw Error('录屏焦点应为数组');
+  let drag=false;
   let last = start - 1;
   for (const point of focus) {
     if (!point || !Number.isSafeInteger(point.at) || point.at <= last || point.at >= end)
@@ -28,8 +30,14 @@ function validate(shot) {
     }
     if (point.click !== undefined && typeof point.click !== 'boolean')
       throw Error('录屏焦点 click 应为布尔值');
+    if(point.drag!==undefined||drag){
+      if(point.click||(!drag&&point.drag!=='start')||(drag&&!['move','end'].includes(point.drag)))
+        throw Error('拖动从 start 开始，经过可选 move，以 end 结束，不叠加点击');
+      drag=point.drag!=='end';
+    }
     last = point.at;
   }
+  if(drag)throw Error('拖动没有结束，请核对裁切');
 }
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -57,12 +65,14 @@ function camera(f, shot) {
   const settle = gap >= 9 ? 2 : 0;
   const hold = prior ? Math.min(12, Math.floor(gap * .42)) : 0;
   const length = Math.max(1, Math.min(18, gap - hold - settle));
-  const t = ease(1 - (target.at - settle - f) / length);
+  const dragging=prior?.drag==='start'||prior?.drag==='move';
+  const t = dragging?(f-prior.at)/gap:ease(1 - (target.at - settle - f) / length);
   return {
     x: mix(prev.x, target.x, t), y: mix(prev.y, target.y, t),
     cx: mix(prev.center?.[0]??prev.x, target.center?.[0]??target.x, t),
     cy: mix(prev.center?.[1]??prev.y, target.center?.[1]??target.y, t),
-    zoom: mix(prev.zoom, target.zoom, t), alpha: prior ? 1 : t, prior
+    // 视野宽度随焦点线性变化，避免变焦中段裁掉目标。
+    zoom: 1/mix(1/prev.zoom, 1/target.zoom, t), alpha: prior ? 1 : t, prior
   };
 }
 
@@ -109,6 +119,10 @@ function draw(g, f, shot, theme, img) {
 
   // 标记可以超出源画面边缘少许，始终避开标题、字幕和画布外缘。
   const p = cam.prior;
+  if(cursor!=='off'&&['start','move'].includes(p?.drag)){
+    g.beginPath();g.arc(ox+cam.x*w,oy+cam.y*h,23,0,Math.PI*2);
+    g.lineWidth=6;g.strokeStyle=theme.accent;g.stroke();
+  }
   if (cursor !== 'off' && p?.click && f - p.at < 12) {
     // 即使下一个目标很近，前一次点击环仍留在原位置。
     const t = (f - p.at) / 12;
@@ -149,4 +163,40 @@ function draw(g, f, shot, theme, img) {
   g.restore();
 }
 
-module.exports = {validate, draw};
+function prepare(s, {local, at, need, fps}) {
+  s.sourceIn ??= 0;
+  let details;
+  if (s.capture !== undefined) {
+    need(s.source === undefined && s.focus === undefined, '录屏清单 capture 与 source、focus 只能选一种输入');
+    const recording = readCapture(local(s.capture), fps, need);
+    // 校验全部采集点，再截取这一镜。相邻帧的取整与读帧器保持一致。
+    validate({...recording, type: 'screen', start: 0, end: Number.MAX_SAFE_INTEGER});
+    s.source = recording.source;
+    s.cursor ??= recording.cursor ?? 'recorded';
+    s.focus = recording.focus
+      .filter(p => p.at >= s.sourceIn && p.at < s.sourceIn + s.end - s.start)
+      .map(p => ({...p, at: s.start + p.at - s.sourceIn}));
+    const clickFrames = s.focus.filter(p => p.click).map(p => p.at);
+    const trimmedClicks = recording.focus.filter(p => p.click).length - clickFrames.length;
+    details = {sourceIn: s.sourceIn, clickFrames, trimmedClicks};
+    if(s.focus.some(p=>p.drag))details.dragFrames=s.focus.filter(p=>p.drag).map(p=>[p.drag,p.at]);
+  } else if (Array.isArray(s.focus)) {
+    for (const point of s.focus) {
+      need(point && typeof point === 'object', '无效焦点');
+      point.at = at(point.at);
+    }
+  }
+  validate(s);
+  return {video: true, details};
+}
+
+function render({g, frame, shot, theme, image}) {
+  draw(g, frame, shot, theme, image);
+  const role=shot.asset?.role??shot.role;
+  if(role==='演示'||role==='生成'){
+    g.fillStyle=theme.text;g.textAlign='center';g.font='32px "'+theme.font+'"';g.fillText(role==='演示'?'示例画面':'AI 生成',540,68);
+  }
+  return {captionY: 1630};
+}
+
+module.exports = {name: '视频与录屏引导', kind: 'shot', prepare, render, validate, draw};

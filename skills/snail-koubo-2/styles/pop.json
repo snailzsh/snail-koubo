@@ -1,0 +1,15 @@
+{
+  "name": "立体卡通",
+  "direction": "蓝色光晕和立体节点演示状态变化。",
+  "theme": {
+    "accent": "#81EAB0",
+    "background": "#10141F",
+    "heading": "#BCF6DC",
+    "text": "#FFFFFF"
+  },
+  "defaults": {
+    "diagram": {
+      "mode": "pop"
+    }
+  }
+}

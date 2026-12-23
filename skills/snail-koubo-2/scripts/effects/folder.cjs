@@ -208,4 +208,36 @@ function draw(g,f,shot,theme) {
   }
   g.restore();
 }
-module.exports={validate,draw};
+
+function prepare(s, {at, need}) {
+  need(s.person === undefined || typeof s.person === 'boolean', 'person 应为 true 或 false');
+  if (Array.isArray(s.items)) {
+    for (const item of s.items) {
+      need(item && typeof item === 'object', '无效资料项');
+      item.at = at(item.at);
+    }
+  }
+  s.collect = at(s.collect);
+  s.read = at(s.read);
+  validate(s);
+  return {matte: s.person !== false};
+}
+
+function render({g, frame, shot, theme, drawPerson, width, height}) {
+  const show = shot.person !== false;
+  const enter = Math.min(16, shot.items[0].at - shot.start);
+  const leave = Math.min(16, (shot.end - shot.read) / 2);
+  const p = show ? smooth(clamp((frame - shot.start + 1) / enter)) *
+    smooth(clamp((shot.end - frame) / leave)) : 1;
+  g.save();
+  g.globalAlpha = p;
+  draw(g, frame, shot, theme);
+  g.restore();
+  if (show) {
+    const scale = 1 - .515 * p;
+    drawPerson({x: width / 2 - 344 * p - width * scale / 2, y: height * (1 - scale), scale, fade: p});
+    return {captionY: 1555 + 144 * p};
+  }
+}
+
+module.exports = {name: '文件夹展开', kind: 'shot', styleKeys: ['person'], prepare, render, validate, draw};

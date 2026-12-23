@@ -1,0 +1,16 @@
+{
+  "name": "宋体白字",
+  "direction": "真人口播，重要转折出现短标题，留足表情和停顿。",
+  "theme": {
+    "font": "Songti SC",
+    "heading": "#FFFFFF",
+    "accent": "#FFEC8A",
+    "text": "#FFFFFF",
+    "background": "#181817",
+    "secondary": "#A8C8ED",
+    "success": "#99E2CD",
+    "subtitle": "#FFFFFF",
+    "size": 225,
+    "subSize": 72
+  }
+}

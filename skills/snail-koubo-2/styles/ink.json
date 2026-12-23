@@ -1,0 +1,15 @@
+{
+  "name": "手绘笔记",
+  "direction": "纸面线稿逐条写入，用来拆分概念。",
+  "theme": {
+    "accent": "#F07D38",
+    "background": "#F9F3E4",
+    "heading": "#F9A858",
+    "text": "#213858"
+  },
+  "defaults": {
+    "diagram": {
+      "mode": "ink"
+    }
+  }
+}

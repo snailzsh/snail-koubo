@@ -1,17 +1,12 @@
 'use strict';
 const {createCanvas,ImageData}=require('@napi-rs/canvas');
-const {effects,need}=require('./plan.cjs');
+const {effects} = require('./library.cjs');
+const {need} = require('./common.cjs');
 const {rawFrames}=require('./frames.cjs');
 const W=1080,H=1920;
-const ease=n=>{const t=Math.max(0,Math.min(n,1));return t*t*(3-2*t)};
+const {fit} = require('./drawing.cjs');
 const write=(canvas,b)=>canvas.getContext('2d').putImageData(new ImageData(
   new Uint8ClampedArray(b.buffer,b.byteOffset,b.length),canvas.width,canvas.height),0,0);
-function fit(g,font,size,text,maxWidth){
-  const set=s=>{g.font=s+'px "'+font+'"';return g.measureText(text)};
-  const initial=set(size);
-  const actual=Math.floor(Math.min(size,size*maxWidth/Math.max(1,initial.width)));
-  return [actual,set(actual)];
-}
 function captions(g,cue,t,sy,hot){
   if(!cue)return;
   g.save();g.textBaseline='middle';g.textAlign='left';g.lineJoin='round';
@@ -28,7 +23,7 @@ function captions(g,cue,t,sy,hot){
     const [size,metrics]=fit(g,t.subtitleFont??t.font,t.subSize,str,964);
     const y=Math.round(sy+(k-(lines.length-1)/2)*(t.subSize+12));
     const x=(W-metrics.width)/2;
-    g.lineWidth=Math.max(6,size*.17);g.strokeStyle='#0a0a0e';
+    g.lineWidth=Math.max(6,size*.17);g.strokeStyle=t.outline??'#0a0a0e';
     g.save();g.shadowColor='#000b';g.shadowBlur=9;g.shadowOffsetY=4;
     g.strokeText(str,x,y);g.restore();
     g.fillStyle=t.subtitle;g.fillText(str,x,y);
@@ -38,34 +33,8 @@ function captions(g,cue,t,sy,hot){
   }
   g.restore();
 }
-function behind(g,f,s,alpha){
-  const t=s.theme;
-  g.save();g.textBaseline='middle';g.textAlign='center';
-  const [size]=fit(g,t.headingFont??t.font,t.size,s.title,948);
-  need(size>=56,'人后标题过长或字号太小');
-  const top=head(alpha);
-  const y=s.y??Math.min(950,top-size*.39);
-  need(y>=size*.55+32&&y+size*.5<=top+size*.18,'人后字过度遮挡或超出画布，请换短词、缩小字号或调整 y');
-  const p=ease((f-s.start+1)/Math.min(10,(s.end-s.start)/3))*ease((s.end-f)/7);
-  g.globalAlpha=p;
-  g.fillStyle='#0A0C13B8';g.fillRect(0,0,W,H);
-  g.translate(540,Math.round(y));g.scale(.9+.1*p,.9+.1*p);
-  g.shadowColor='#0007';g.shadowBlur=12;g.shadowOffsetY=5;
-  g.fillStyle=t.heading;g.fillText(s.title,0,0);
-  g.restore();
-}
-function head(mask){
-  // 中央扫描带避开肩部和散点。缺少头顶空间时明确提示，不忽略失效的遮罩。
-  let consecutive=0;
-  for(let y=0;y<H-60;y+=2){
-    let n=0;
-    for(let x=190;x<890;x+=3)if(mask[y*W+x]>128)n++;
-    consecutive=n>12?consecutive+1:0;
-    if(consecutive>=4)return y-6;
-  }
-  throw Error('遮罩中没有找到人像');
-}
-function drawPerson(g,person,rgba,alpha,p){
+function drawPerson(g, person, rgba, alpha, {x=0, y=0, scale=1, fade:p=0} = {}) {
+  need(alpha, '动效使用人像时需要声明 matte');
   const img=new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,rgba.length);
   for(let i=0;i<alpha.length;i++)img[4*i+3]=alpha[i];
   write(person,rgba);
@@ -76,52 +45,104 @@ function drawPerson(g,person,rgba,alpha,p){
     fade.addColorStop(0,'#ffffff');fade.addColorStop(1,'rgba(255,255,255,'+(1-p)+')');
     a.fillStyle=fade;a.fillRect(0,0,W,H);a.restore();
   }
-  const z=1-.515*p;
-  g.drawImage(person,540-344*p-W*z/2,H*(1-z),W*z,H*z);
+  g.drawImage(person, x, y, W * scale, H * scale);
 }
-async function* pictures(job,first=0,last=job.frames){
-  const count=last-first;
-  need(Number.isInteger(first)&&first>=0&&last<=job.frames&&count>0,'预览帧超出时间线');
-  const canvas=createCanvas(W,H),g=canvas.getContext('2d'),person=createCanvas(W,H);
-  const base=rawFrames(job.video,{start:first,count});
-  const mask=job.matte?rawFrames(job.matte,{start:first,count,alpha:true}):null;
-  let cut,screen=null,screenCanvas,idx=0,sub=0;
-  async function next(stream){
-    const r=await stream.next();need(!r.done,'解码提前结束');return r.value;
+
+async function next(stream) {
+  const result = await stream.next();
+  need(!result.done, '解码提前结束');
+  return result.value;
+}
+
+async function close(stream) {
+  if (stream) need((await stream.next()).done, '输入帧数异常');
+}
+
+// 每个使用视频的镜头拥有独立解码器。单帧预览从同一个源入点计算偏移。
+async function videoFrame(inputs, shot, frame, last) {
+  const end = Math.min(last, shot.end);
+  if (!inputs.has(shot)) {
+    const canvas = createCanvas(shot.width, shot.height);
+    const stream = rawFrames(shot.source, {
+      start: shot.sourceIn + frame - shot.start, count: end - frame
+    });
+    inputs.set(shot, {canvas, stream});
   }
-  async function close(stream){if(stream)need((await stream.next()).done,'输入帧数异常')}
-  try{
-    for(let f=first;f<last;f++){
-      while(job.shots[idx]?.end<=f)idx++;
-      while(job.cues[sub]?.end<=f)sub++;
-      const s=job.shots[idx]?.start<=f?job.shots[idx]:null;
-      const t=s?.theme||job.style;
-      const [rgba,alpha]=await Promise.all([next(base),mask&&next(mask)]);
-      let sy=1555;
-      write(canvas,rgba);
-      if(s?.type==='behind'){
-        behind(g,f,s,alpha);drawPerson(g,person,rgba,alpha,0);
-      }else if(s?.type==='folder'){
-        const show=s.person!==false;
-        const enter=Math.min(16,s.items[0].at-s.start);
-        const p=show?ease((f-s.start+1)/enter)*ease((s.end-f)/Math.min(16,(s.end-s.read)/2)):1;
-        g.save();g.globalAlpha=p;effects.folder.draw(g,f,s,t);g.restore();
-        if(show){drawPerson(g,person,rgba,alpha,p);sy+=144*p}
-      }else if(s?.type==='screen'){
-        if(cut!==s){
-          cut=s;screenCanvas=createCanvas(s.width,s.height);
-          screen=rawFrames(s.source,{start:s.sourceIn+f-s.start,count:Math.min(last,s.end)-f});
-        }
-        write(screenCanvas,await next(screen));
-        effects.screen.draw(g,f,s,t,screenCanvas);sy=1630;
-        if(f+1===Math.min(last,s.end)){await close(screen);screen=null}
+  const {canvas, stream} = inputs.get(shot);
+  write(canvas, await next(stream));
+  if (frame + 1 === end) {
+    await close(stream);
+    inputs.delete(shot);
+  }
+  return canvas;
+}
+
+async function paint(context, shot, inputs, last) {
+  const image = shot.video ? await videoFrame(inputs, shot, context.frame, last) :
+    shot.type==='insert'&&shot.stillData ? await effects.insert.assetImage(shot) : undefined;
+  const {g} = context;
+  g.save();
+  g.beginPath();
+  try {
+    return effects[shot.type].render({...context, shot, theme: shot.theme, image});
+  } finally {
+    g.restore();
+  }
+}
+
+async function* pictures(job, first = 0, last = job.frames) {
+  const count = last - first;
+  need(Number.isInteger(first) && first >= 0 && last <= job.frames && count > 0, '预览帧超出时间线');
+  const canvas = createCanvas(W, H);
+  const g = canvas.getContext('2d');
+  const person = job.matte ? createCanvas(W, H) : null;
+  const baseCanvas = [...job.shots,...job.layers].some(s=>s.baseFrame) ? createCanvas(W,H) : null;
+  const base = rawFrames(job.video, {start: first, count});
+  const mask = job.matte ? rawFrames(job.matte, {start: first, count, alpha: true}) : null;
+  const inputs = new Map();
+  let idx = 0, sub = 0;
+  try {
+    for (let frame = first; frame < last; frame++) {
+      while (job.shots[idx]?.end <= frame) idx++;
+      while (job.cues[sub]?.end <= frame) sub++;
+      const main = job.shots[idx]?.start <= frame ? job.shots[idx] : null;
+      const theme = main?.theme ?? job.style;
+      const [rgba, alpha] = await Promise.all([next(base), mask && next(mask)]);
+      const grade = main?.grade ?? job.grade;
+      if (grade && Object.values(grade).some(Boolean)) tone(rgba, grade);
+      if (baseCanvas) write(baseCanvas,rgba);
+      write(canvas, rgba);
+      const context = {
+        g, frame, baseCanvas, width: W, height: H, alpha, need,
+        drawPerson: options => drawPerson(g, person, rgba, alpha, options)
+      };
+      const layout = main ? await paint(context, main, inputs, last) : null;
+      for (const layer of job.layers ?? []) {
+        if (layer.start <= frame && frame < layer.end) await paint({...context, layout}, layer, inputs, last);
       }
-      if(job.captions&&job.cues[sub]?.start<=f)captions(g,job.cues[sub],t,sy,job.highlights);
+      if (job.captions && job.cues[sub]?.start <= frame) {
+        const y = theme.captionY ?? layout?.captionY ?? 1555;
+        captions(g, job.cues[sub], theme, y, job.highlights);
+      }
       yield canvas;
     }
-    await Promise.all([close(base),close(mask)]);
-  }finally{
-    await Promise.all([base,mask,screen].filter(Boolean).map(stream=>stream.return()));
+    await Promise.all([close(base), close(mask)]);
+  } finally {
+    const streams = [base, mask, ...Array.from(inputs.values(), input => input.stream)];
+    await Promise.all(streams.filter(Boolean).map(stream => stream.return()));
   }
 }
-module.exports={pictures};
+
+// 仅在原片上做轻调色。抠像和真人小窗共享结果，图解、录屏和字幕不受影响。
+function tone(rgba,{light=0,warmth=0,contrast=0,saturation=0}) {
+  const pixels = new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,rgba.length);
+  const c=1+contrast/100, s=1+saturation/100, offset=128*(1-c)+light;
+  for(let i=0;i<pixels.length;i+=4) {
+    const r=pixels[i], g=pixels[i+1], b=pixels[i+2];
+    const y=(.21*r+.72*g+.07*b)*(1-s);
+    pixels[i]=(y+s*r)*c+offset+warmth;
+    pixels[i+1]=(y+s*g)*c+offset;
+    pixels[i+2]=(y+s*b)*c+offset-warmth;
+  }
+}
+module.exports = {pictures,tone};

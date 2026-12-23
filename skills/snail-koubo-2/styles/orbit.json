@@ -1,0 +1,16 @@
+{
+  "name": "黑底科技",
+  "direction": "金色轨迹连接抽象概念。",
+  "theme": {
+    "accent": "#EBC478",
+    "background": "#0B1221",
+    "heading": "#F5D698",
+    "text": "#FFF1D8",
+    "headingFont": "Songti SC"
+  },
+  "defaults": {
+    "diagram": {
+      "mode": "orbit"
+    }
+  }
+}

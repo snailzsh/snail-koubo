@@ -22,7 +22,7 @@ python3 -B tests/test_tail.py
 python3 -B tests/smoke.py --work local-tests
 ```
 
-## 单独验证 2.0 包装
+## 单独验证 2.6 包装
 
 在完整仓库的 `skills/snail-koubo-2` 目录按[安装说明](start.md)准备绘图库。回到仓库根目录，运行以下测试。
 
@@ -58,6 +58,10 @@ node tests/test_packaging.cjs
 | `test project/_cut/subs.json` | 两条剪后字幕及起止秒数 |
 | `style-job/handoff.json` | 内置人后大字风格收到的视频、字幕和时间轴 |
 | `test-outline/handoff.json` | 隔离测试增加的第二种风格。与上一份对比，只有风格名和标题不同 |
+
+## 试试段落判断
+
+进入已安装绘图库的 `skills/snail-koubo-2`，运行 `node tests/staging.cjs`。这个测试用模拟短句检查改写、采访、资料收集、真人回场和否定句。验证完整画面和原声导出可以运行 `node tests/director.cjs`。两项均不需要联网或个人录屏。
 
 ## 还检查了什么
 

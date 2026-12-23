@@ -1,28 +1,17 @@
 'use strict';
-const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
-const {GlobalFonts}=require('@napi-rs/canvas');
-const {probe}=require('./frames.cjs');
-const effects={
-  folder:require('./effects/folder.cjs'),
-  screen:require('./effects/screen.cjs'),
-};
-const presets={
-  gold:{font:'Hiragino Sans GB',heading:'#FFCE59',accent:'#F4BD36',text:'#FFFFFF',background:'#19191C',secondary:'#65AFE3',success:'#66BEB1',subtitle:'#FFFFFF',size:224,subSize:72},
-  blue:{font:'Hiragino Sans GB',heading:'#E8F6FF',accent:'#6FC7FF',text:'#FFFFFF',background:'#0B1B30',secondary:'#8CD5FF',success:'#68E1C7',subtitle:'#F5FAFF',size:218,subSize:72},
-  classic:{font:'Songti SC',heading:'#FFFFFF',accent:'#FFEC8A',text:'#FFFFFF',background:'#181817',secondary:'#A8C8ED',success:'#99E2CD',subtitle:'#FFFFFF',size:225,subSize:72},
-};
-function need(ok,msg){if(!ok)throw Error(msg)}
-const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-function hash(p){
-  const h=crypto.createHash('sha256'),fd=fs.openSync(p,'r'),b=Buffer.alloc(1024*1024);
-  try{let n;while((n=fs.readSync(fd,b,0,b.length,null)))h.update(b.subarray(0,n))}
-  finally{fs.closeSync(fd)}
-  return h.digest('hex');
+const path = require('node:path');
+const {probe} = require('./frames.cjs');
+const {read, hash, local, isObject, need} = require('./common.cjs');
+const {effects, defaultsFor} = require('./library.cjs');
+const {presets, theme} = require('./styles.cjs');
+
+function grade(settings) {
+  if (settings === undefined) return;
+  need(isObject(settings) && Object.entries(settings).every(([k, v]) =>
+    ['light','warmth','contrast','saturation'].includes(k) && Number.isInteger(v) && Math.abs(v)<=40),
+    '调色参数应为 -40 至 40 的整数');
+  return settings;
 }
-const local=(dir,file)=>{
-  need(typeof file==='string'&&file.trim()&&!/^[a-z]+:/i.test(file)&&!file.includes('\0'),'只允许本地文件');
-  return path.resolve(dir,file);
-};
 const int=Number.isInteger;
 function loadMaster(file){
   const m=read(file),video=local(path.dirname(file),m.video);
@@ -63,69 +52,76 @@ function resolver(words){
     return hits[k-1]+(mark.offset??0);
   };
 }
-function theme(base,opts,dir){
-  need(opts===undefined||(opts&&typeof opts==='object'&&!Array.isArray(opts)),'theme 需要对象');
-  const t={...base,...opts};
-  for(const [key,v] of Object.entries(t)){
-    need(Object.hasOwn(presets.gold,key)||['folderTitle','headingFont','subtitleFont'].includes(key),'未知主题字段 '+key);
-    if(['font','headingFont','subtitleFont'].includes(key)){
-      need(typeof v==='string'&&v.trim(),'请指定字体');
-      if(/\.(?:otf|ttf|ttc|woff2?)$/i.test(v)){
-        const font=local(dir,v),alias='font'+hash(font).slice(0,14);
-        if(!GlobalFonts.has(alias))need(GlobalFonts.registerFromPath(font,alias),'无法注册字体 '+v);
-        t[key]=alias;
-      }else need(GlobalFonts.has(v),'字体不可用：'+v+'，请指定本地字体文件或已安装的字体名');
-    }else if(key==='size'||key==='subSize'){
-      need(int(v)&&v>=32&&v<=(key==='size'?420:112),'字号超出范围 '+key);
-    }else need(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v),'颜色需要 #RRGGBB：'+key);
-  }
-  return t;
-}
-function plan(file){
-  const data=read(file),dir=path.dirname(file);
-  const master=loadMaster(local(dir,data.handoff)),at=resolver(master.words);
-  const name=data.preset??'gold';
-  need(Object.hasOwn(presets,name),'未找到主题 '+name);
-  const style=theme(presets[name],data.theme,dir);
-  const shots=data.shots;
-  need(Array.isArray(shots),'缺少分镜 shots');
-  need(data.captions===undefined||typeof data.captions==='boolean','captions 应为 true 或 false');
-  need(data.highlights===undefined||Array.isArray(data.highlights)&&data.highlights.every(x=>typeof x==='string'&&x.trim()),'高亮词需要非空字符串列表');
-  let prev=0,maskNeeded=false;
-  for(const s of shots){
-    need(s&&typeof s==='object','分镜需要对象');
-    s.start=at(s.start);s.end=at(s.end);
-    need(s.start>=prev&&s.end>s.start&&s.end<=master.frames,'分镜倒序、重叠或越界');
-    prev=s.end;
-    need(['host','behind','folder','screen'].includes(s.type),'不支持的镜头 '+s.type);
-    s.theme=theme(style,s.theme,dir);
-    if(s.type==='behind'){
-      maskNeeded=true;
-      need(typeof s.title==='string'&&s.title.trim()&&Array.from(s.title).length<=12&&!/[\r\n]/.test(s.title),'请将人后标题缩短到 1–12 个字');
-      need(s.y===undefined||int(s.y)&&s.y>=100&&s.y<=1130,'人后标题中心位置越界');
-      need(s.end-s.start>=12,'人后字至少 12 帧');
-    }else if(s.type==='folder'){
-      need(s.person===undefined||typeof s.person==='boolean','person 应为 true 或 false');
-      if(s.person!==false)maskNeeded=true;
-      if(Array.isArray(s.items))for(const i of s.items){need(i&&typeof i==='object','无效资料项');i.at=at(i.at)}
-      s.collect=at(s.collect);s.read=at(s.read);
-      effects.folder.validate(s);
-    }else if(s.type==='screen'){
-      s.source=local(dir,s.source);s.sourceIn??=0;
-      if(Array.isArray(s.focus))for(const i of s.focus){need(i&&typeof i==='object','无效焦点');i.at=at(i.at)}
-      effects.screen.validate(s);
-      const v=probe(s.source);
-      need(int(s.sourceIn)&&s.sourceIn>=0&&s.sourceIn+s.end-s.start<=Math.round(v.duration*30),'录屏时长不足或源入点无效');
-      s.width=v.width;s.height=v.height;
+function plan(file) {
+  const data = read(file);
+  const dir = path.dirname(file);
+  const master = loadMaster(local(dir, data.handoff));
+  const at = resolver(master.words);
+  const name = data.preset ?? 'gold';
+  need(typeof name === 'string' && Object.hasOwn(presets, name), '未找到主题 ' + name);
+  const defaults = defaultsFor(name);
+  const style = theme(presets[name], data.theme, dir);
+  need(Array.isArray(data.shots), '缺少分镜 shots');
+  need(data.layers === undefined || Array.isArray(data.layers), '叠层 layers 需要数组');
+  need(data.captions === undefined || typeof data.captions === 'boolean', 'captions 应为 true 或 false');
+  need(data.highlights === undefined || Array.isArray(data.highlights) &&
+    data.highlights.every(x => typeof x === 'string' && x.trim()), '高亮词需要非空字符串列表');
+
+  let maskNeeded = false;
+  const api = {at, need, fps: 30,
+    overlays: s => (data.layers||[]).filter(l=>at(l.start)<s.end && at(l.end)>s.start),
+    local: source => local(dir, source)};
+  function prepare(raw, kind) {
+    need(isObject(raw), '分镜需要对象');
+    const fx = typeof raw.type === 'string' && effects[raw.type];
+    need(fx, '不支持的镜头 ' + raw.type);
+    need(fx.kind === kind, '镜头与叠层类型不匹配 ' + raw.type);
+    const s = {...defaults[raw.type], ...raw, start: at(raw.start), end: at(raw.end), theme: theme(style, raw.theme, dir)};
+    need(s.start >= 0 && s.end > s.start && s.end <= master.frames, '分镜时间越界 ' + raw.type);
+    require('./common.cjs').evidence(s);
+    grade(s.grade);
+    const resources = fx.prepare(s, api) ?? {};
+    if (resources.matte) maskNeeded = true;
+    s.details = resources.details;
+    s.baseFrame = Boolean(resources.baseFrame);
+    s.video = Boolean(resources.video);
+    if(s.asset&&['screen','insert'].includes(s.type)){
+      const f=local(dir,s.source);
+      need(require('./studio/broll.cjs').stamp(f)===s.asset.fingerprint,'已选素材变化，请重新登记');
+      need(s.asset.end===null||s.sourceIn>=(s.asset.start??0)&&s.sourceIn+s.end-s.start<=s.asset.end,'镜头超出登记的片段');
     }
+    if (s.video) {
+      s.source = local(dir, s.source);
+      s.sourceIn ??= 0;
+      const v = probe(s.source);
+      need(Number.isSafeInteger(s.sourceIn) && s.sourceIn >= 0 &&
+        s.sourceIn + s.end - s.start <= Math.round(v.duration * api.fps), '录屏时长不足或源入点无效');
+      s.width = v.width;
+      s.height = v.height;
+    }
+    return s;
+  }
+
+  const shots = data.shots.map(s => prepare(s, 'shot'));
+  for (let i = 1; i < shots.length; i++) {
+    need(shots[i].start >= shots[i-1].end, '主镜头倒序或重叠，请将前景效果放入 layers');
+  }
+  // 叠层按声明顺序覆盖，允许相互重叠、跨越主镜头和空档。
+  const layers = (data.layers ?? []).map(s => prepare(s, 'layer'));
+  const stories=layers.filter(l=>l.type==='story').sort((a,b)=>a.start-b.start);
+  for(const [i,l] of stories.entries()) {
+    need(!i||l.start>=stories[i-1].end,'连续动效重复占用同一画面');
+    need(!shots.some(s=>s.start<l.end&&s.end>l.start&&s.type!=='host'),'连续动效放在原画上，实录等主镜头请分开编排');
   }
   let matte;
-  if(maskNeeded){
-    need(data.matte,'人后字和人物让位需要同一条定稿生成的人像遮罩');
-    matte=local(dir,data.matte);
-    const v=probe(matte);
-    need(v.fps===30&&v.width*16===v.height*9&&(v.frames===null?Math.abs(v.duration*30-master.frames)<1.1:v.frames===master.frames),'人像遮罩画幅、帧率或长度与交接不一致');
+  if (maskNeeded) {
+    need(data.matte, '此分镜需要同一条定稿生成的人像遮罩');
+    matte = local(dir, data.matte);
+    const v = probe(matte);
+    need(v.fps === 30 && v.width * 16 === v.height * 9 &&
+      (v.frames === null ? Math.abs(v.duration * 30 - master.frames) < 1.1 : v.frames === master.frames),
+      '人像遮罩画幅、帧率或长度与交接不一致');
   }
-  return {...master,shots,style,matte,highlights:data.highlights||[],captions:data.captions!==false};
+  return {...master, grade:grade(data.grade), shots, layers, style, matte, highlights: data.highlights || [], captions: data.captions !== false};
 }
-module.exports={plan,loadMaster,presets,resolver,effects,need};
+module.exports = {plan, loadMaster, presets, resolver, effects, need};

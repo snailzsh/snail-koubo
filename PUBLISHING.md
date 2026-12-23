@@ -9,7 +9,7 @@
 - 不因分目录就假定两套条款可同时适用于合并后的整包。公开前确认新增脚本及整个组合的分发条件。不要直接给整包套用 MIT 等宽松许可。
 - 渲染工程依赖 [Remotion](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md) 等第三方软件，按各自条件使用。上游示例人物、视频、音乐、音效和字体文件均未打包。实际制作时单独核对素材权利。
 
-`skills/snail-koubo-2` 包含路线判断、分镜说明、竖屏包装代码与依赖锁文件。绘图使用 [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas)，由使用者安装。仓库不分发其二进制文件、第三方动效库、字体、用户录屏或人物素材。经 1.0 审核和剪辑的内容继续按上面的模块说明核对署名和适用范围。
+`skills/snail-koubo-2` 包含段落判断、竖屏包装、导演工作台、离线测试与依赖锁文件。剪映草稿可选用单独安装的 [pyJianYingDraft](https://github.com/GuanYixuan/pyJianYingDraft)。绘图使用 [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas)，由使用者安装。仓库不分发其二进制文件、第三方动效库、字体、用户录屏或人物素材。经 1.0 审核和剪辑的内容继续按上面的模块说明核对署名和适用范围。
 
 ## 文件范围
 
